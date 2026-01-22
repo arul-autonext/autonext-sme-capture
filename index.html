@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SME Knowledge Capture | Autonext.ai</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚗</text></svg>">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .loader { display: flex; align-items: center; justify-content: center; height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="root"><div class="loader"><p>Loading...</p></div></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useMemo } = React;
+
+    // Icons as simple SVG components
+    const Icon = ({ d, className = "w-4 h-4" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d={d} />
+      </svg>
+    );
+    
+    const Icons = {
+      Plus: (p) => <Icon {...p} d="M12 4v16m8-8H4" />,
+      Trash: (p) => <Icon {...p} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
+      ChevronDown: (p) => <Icon {...p} d="M19 9l-7 7-7-7" />,
+      ChevronRight: (p) => <Icon {...p} d="M9 5l7 7-7 7" />,
+      Save: (p) => <Icon {...p} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />,
+      Download: (p) => <Icon {...p} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />,
+      Upload: (p) => <Icon {...p} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />,
+      Link: (p) => <Icon {...p} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />,
+      X: (p) => <Icon {...p} d="M6 18L18 6M6 6l12 12" />,
+      Copy: (p) => <Icon {...p} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />,
+      Layers: (p) => <Icon {...p} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />,
+      File: (p) => <Icon {...p} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />,
+      Network: (p) => <Icon {...p} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />,
+      Database: (p) => <Icon {...p} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />,
+      Book: (p) => <Icon {...p} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />,
+      Edit: (p) => <Icon {...p} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />,
+      Check: (p) => <Icon {...p} d="M5 13l4 4L19 7" />,
+      GitBranch: (p) => <Icon {...p} d="M6 3v12M18 9a3 3 0 100 6 3 3 0 000-6zm0 6v6M6 21a3 3 0 100-6 3 3 0 000 6z" />,
+      Target: (p) => <Icon {...p} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />,
+    };
+
+    const VEHICLE_CLASSES = ['sedan', 'suv', 'crossover', 'truck', 'coupe', 'hatchback'];
+    const POWERTRAIN_TYPES = ['ice', 'bev', 'hybrid', 'phev'];
+
+    // Data creators
+    const createVehicle = () => ({ id: Date.now(), program: '', vehicleClass: 'sedan', platform: '', modelYear: '', powertrainType: 'ice', oem: '', smeName: '', captureDate: new Date().toISOString().split('T')[0] });
+    const createComponent = () => ({ id: `c-${Date.now()}-${Math.random()}`, name: '', material: '', defaultThickness: '', function: '' });
+    const createSeal = () => ({ id: `s-${Date.now()}-${Math.random()}`, name: '', type: '', defaultCompressionMin: '', defaultCompressionMax: '' });
+    const createRule = () => ({ id: `r-${Date.now()}-${Math.random()}`, name: '', condition: '', constraint: '', confidence: 'always' });
+    const createDimension = () => ({ id: `d-${Date.now()}-${Math.random()}`, name: '', nominal: '', tolerancePlus: '', toleranceMinus: '' });
+    const createSection = () => ({ id: Date.now() + Math.random(), name: '', stationX: '', stationY: '', stationZ: '', purpose: '', componentRefs: [], sealRefs: [], prerequisites: [], successors: [], notes: '' });
+    const createVariation = (tc, tp) => ({ id: `v-${Date.now()}`, targetClass: tc, targetPowertrain: tp, dimensionChanges: [], componentAdditions: [], componentRemovals: [], componentModifications: [], generalNotes: '' });
+
+    // UI Components
+    const Card = ({ title, icon: IconComp, children, badge, defaultExpanded = true }) => {
+      const [exp, setExp] = useState(defaultExpanded);
+      return (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-4">
+          <div className="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-gray-50" onClick={() => setExp(!exp)}>
+            <div className="flex items-center gap-2">
+              {exp ? <Icons.ChevronDown className="w-4 h-4 text-gray-400" /> : <Icons.ChevronRight className="w-4 h-4 text-gray-400" />}
+              {IconComp && <IconComp className="w-5 h-5 text-blue-600" />}
+              <span className="font-semibold text-gray-800">{title}</span>
+              {badge !== undefined && <span className="ml-2 px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-700">{badge}</span>}
+            </div>
+          </div>
+          {exp && <div className="px-4 pb-4 border-t border-gray-100">{children}</div>}
+        </div>
+      );
+    };
+
+    const Input = ({ label, value, onChange, placeholder, type = 'text', className = '' }) => (
+      <div className={className}>
+        {label && <label className="block text-xs font-medium text-gray-600 mb-1">{label}</label>}
+        <input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+          className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" />
+      </div>
+    );
+
+    const Select = ({ label, value, onChange, options, className = '' }) => (
+      <div className={className}>
+        {label && <label className="block text-xs font-medium text-gray-600 mb-1">{label}</label>}
+        <select value={value} onChange={e => onChange(e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm bg-white">
+          {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </div>
+    );
+
+    const Button = ({ children, onClick, variant = 'primary', icon: IconComp }) => {
+      const v = { primary: 'bg-blue-600 text-white hover:bg-blue-700', secondary: 'bg-gray-100 text-gray-700 hover:bg-gray-200', danger: 'bg-red-50 text-red-600 hover:bg-red-100', success: 'bg-green-50 text-green-600 hover:bg-green-100', warning: 'bg-amber-50 text-amber-700 hover:bg-amber-100' };
+      return <button onClick={onClick} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-sm font-medium transition-colors ${v[variant]}`}>{IconComp && <IconComp className="w-4 h-4" />}{children}</button>;
+    };
+
+    const Badge = ({ children, color = 'gray' }) => {
+      const c = { gray: 'bg-gray-100 text-gray-700', blue: 'bg-blue-100 text-blue-700', green: 'bg-green-100 text-green-700', amber: 'bg-amber-100 text-amber-700', red: 'bg-red-100 text-red-700', purple: 'bg-purple-100 text-purple-700' };
+      return <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${c[color]}`}>{children}</span>;
+    };
+
+    // Library Editors
+    const ComponentLib = ({ lib, setLib, sections }) => {
+      const [editing, setEditing] = useState(null);
+      const add = () => { const c = createComponent(); setLib([...lib, c]); setEditing(c.id); };
+      const update = (id, f, v) => setLib(lib.map(c => c.id === id ? { ...c, [f]: v } : c));
+      const remove = id => setLib(lib.filter(c => c.id !== id));
+      const usage = id => sections.filter(s => s.componentRefs.some(r => r.libraryId === id)).length;
+
+      return (
+        <div>
+          <div className="flex justify-end mb-3"><Button icon={Icons.Plus} onClick={add}>Add Component</Button></div>
+          {lib.length === 0 ? <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed"><Icons.Database className="w-8 h-8 text-gray-400 mx-auto mb-2" /><p className="text-gray-500 text-sm">No components yet. Add components to reuse across sections.</p></div> : (
+            <div className="space-y-2">{lib.map(c => (
+              <div key={c.id} className={`border rounded p-3 ${editing === c.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}>
+                {editing === c.id ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-4 gap-2">
+                      <Input label="Name" value={c.name} onChange={v => update(c.id, 'name', v)} placeholder="Side panel outer" />
+                      <Input label="Material" value={c.material} onChange={v => update(c.id, 'material', v)} placeholder="Steel" />
+                      <Input label="Thickness" value={c.defaultThickness} onChange={v => update(c.id, 'defaultThickness', v)} placeholder="1.2mm" />
+                      <Input label="Function" value={c.function} onChange={v => update(c.id, 'function', v)} placeholder="Structural" />
+                    </div>
+                    <div className="flex justify-end"><Button icon={Icons.Check} onClick={() => setEditing(null)}>Done</Button></div>
+                  </div>
+                ) : (
+                  <div className="flex justify-between items-center">
+                    <div><span className="font-medium">{c.name || 'Unnamed'}</span><span className="text-xs text-gray-500 ml-2">{c.material} • {c.defaultThickness}</span></div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-gray-400">Used in {usage(c.id)} sections</span>
+                      <button onClick={() => setEditing(c.id)} className="p-1 hover:bg-gray-100 rounded"><Icons.Edit className="w-4 h-4 text-gray-500" /></button>
+                      <button onClick={() => remove(c.id)} className="p-1 hover:bg-gray-100 rounded"><Icons.Trash className="w-4 h-4 text-red-500" /></button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}</div>
+          )}
+        </div>
+      );
+    };
+
+    const SealLib = ({ lib, setLib, sections }) => {
+      const [editing, setEditing] = useState(null);
+      const add = () => { const s = createSeal(); setLib([...lib, s]); setEditing(s.id); };
+      const update = (id, f, v) => setLib(lib.map(s => s.id === id ? { ...s, [f]: v } : s));
+      const remove = id => setLib(lib.filter(s => s.id !== id));
+      const usage = id => sections.filter(s => s.sealRefs.some(r => r.libraryId === id)).length;
+
+      return (
+        <div>
+          <div className="flex justify-end mb-3"><Button icon={Icons.Plus} onClick={add}>Add Seal</Button></div>
+          {lib.length === 0 ? <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed"><Icons.Database className="w-8 h-8 text-gray-400 mx-auto mb-2" /><p className="text-gray-500 text-sm">No seals yet</p></div> : (
+            <div className="space-y-2">{lib.map(s => (
+              <div key={s.id} className={`border rounded p-3 ${editing === s.id ? 'border-purple-500 bg-purple-50' : 'border-gray-200'}`}>
+                {editing === s.id ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-4 gap-2">
+                      <Input label="Name" value={s.name} onChange={v => update(s.id, 'name', v)} placeholder="Door seal" />
+                      <Input label="Type" value={s.type} onChange={v => update(s.id, 'type', v)} placeholder="Weatherstrip" />
+                      <Input label="Comp Min" value={s.defaultCompressionMin} onChange={v => update(s.id, 'defaultCompressionMin', v)} placeholder="3mm" />
+                      <Input label="Comp Max" value={s.defaultCompressionMax} onChange={v => update(s.id, 'defaultCompressionMax', v)} placeholder="6mm" />
+                    </div>
+                    <div className="flex justify-end"><Button icon={Icons.Check} onClick={() => setEditing(null)}>Done</Button></div>
+                  </div>
+                ) : (
+                  <div className="flex justify-between items-center">
+                    <div><span className="font-medium">{s.name || 'Unnamed'}</span><span className="text-xs text-gray-500 ml-2">{s.type} • {s.defaultCompressionMin}-{s.defaultCompressionMax}mm</span></div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-gray-400">Used in {usage(s.id)} sections</span>
+                      <button onClick={() => setEditing(s.id)} className="p-1 hover:bg-gray-100 rounded"><Icons.Edit className="w-4 h-4 text-gray-500" /></button>
+                      <button onClick={() => remove(s.id)} className="p-1 hover:bg-gray-100 rounded"><Icons.Trash className="w-4 h-4 text-red-500" /></button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}</div>
+          )}
+        </div>
+      );
+    };
+
+    const RulesLib = ({ lib, setLib }) => {
+      const [editing, setEditing] = useState(null);
+      const add = () => { const r = createRule(); setLib([...lib, r]); setEditing(r.id); };
+      const update = (id, f, v) => setLib(lib.map(r => r.id === id ? { ...r, [f]: v } : r));
+      const remove = id => setLib(lib.filter(r => r.id !== id));
+
+      return (
+        <div>
+          <div className="flex justify-end mb-3"><Button icon={Icons.Plus} onClick={add}>Add Rule</Button></div>
+          {lib.length === 0 ? <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed"><Icons.Book className="w-8 h-8 text-gray-400 mx-auto mb-2" /><p className="text-gray-500 text-sm">No global rules yet</p></div> : (
+            <div className="space-y-2">{lib.map(r => (
+              <div key={r.id} className={`border rounded p-3 ${editing === r.id ? 'border-green-500 bg-green-50' : 'border-gray-200'}`}>
+                {editing === r.id ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-4 gap-2">
+                      <Input label="Rule Name" value={r.name} onChange={v => update(r.id, 'name', v)} placeholder="Min seal compression" />
+                      <Input label="IF" value={r.condition} onChange={v => update(r.id, 'condition', v)} placeholder="Any seal" />
+                      <Input label="THEN" value={r.constraint} onChange={v => update(r.id, 'constraint', v)} placeholder="≥ 3mm" />
+                      <Select label="Confidence" value={r.confidence} onChange={v => update(r.id, 'confidence', v)} options={[{value:'always',label:'Always'},{value:'usually',label:'Usually'},{value:'sometimes',label:'Sometimes'}]} />
+                    </div>
+                    <div className="flex justify-end"><Button icon={Icons.Check} onClick={() => setEditing(null)}>Done</Button></div>
+                  </div>
+                ) : (
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{r.name || 'Unnamed'}</span>
+                      <span className="text-xs text-gray-500">IF {r.condition} THEN {r.constraint}</span>
+                      <Badge color={r.confidence === 'always' ? 'green' : 'amber'}>{r.confidence}</Badge>
+                    </div>
+                    <div className="flex gap-1">
+                      <button onClick={() => setEditing(r.id)} className="p-1 hover:bg-gray-100 rounded"><Icons.Edit className="w-4 h-4 text-gray-500" /></button>
+                      <button onClick={() => remove(r.id)} className="p-1 hover:bg-gray-100 rounded"><Icons.Trash className="w-4 h-4 text-red-500" /></button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}</div>
+          )}
+        </div>
+      );
+    };
+
+    const DimsLib = ({ lib, setLib }) => {
+      const [editing, setEditing] = useState(null);
+      const add = () => { const d = createDimension(); setLib([...lib, d]); setEditing(d.id); };
+      const update = (id, f, v) => setLib(lib.map(d => d.id === id ? { ...d, [f]: v } : d));
+      const remove = id => setLib(lib.filter(d => d.id !== id));
+
+      return (
+        <div>
+          <div className="flex justify-end mb-3"><Button icon={Icons.Plus} onClick={add}>Add Dimension</Button></div>
+          {lib.length === 0 ? <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed"><Icons.Database className="w-8 h-8 text-gray-400 mx-auto mb-2" /><p className="text-gray-500 text-sm">No global dimensions yet</p></div> : (
+            <div className="space-y-2">{lib.map(d => (
+              <div key={d.id} className={`border rounded p-3 ${editing === d.id ? 'border-amber-500 bg-amber-50' : 'border-gray-200'}`}>
+                {editing === d.id ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-4 gap-2">
+                      <Input label="Name" value={d.name} onChange={v => update(d.id, 'name', v)} placeholder="Paint thickness" />
+                      <Input label="Nominal" value={d.nominal} onChange={v => update(d.id, 'nominal', v)} placeholder="0.1mm" />
+                      <Input label="Tol +" value={d.tolerancePlus} onChange={v => update(d.id, 'tolerancePlus', v)} placeholder="+0.05" />
+                      <Input label="Tol -" value={d.toleranceMinus} onChange={v => update(d.id, 'toleranceMinus', v)} placeholder="-0.02" />
+                    </div>
+                    <div className="flex justify-end"><Button icon={Icons.Check} onClick={() => setEditing(null)}>Done</Button></div>
+                  </div>
+                ) : (
+                  <div className="flex justify-between items-center">
+                    <div><span className="font-medium">{d.name || 'Unnamed'}</span><span className="text-xs text-gray-500 ml-2">{d.nominal}mm ({d.tolerancePlus}/{d.toleranceMinus})</span></div>
+                    <div className="flex gap-1">
+                      <button onClick={() => setEditing(d.id)} className="p-1 hover:bg-gray-100 rounded"><Icons.Edit className="w-4 h-4 text-gray-500" /></button>
+                      <button onClick={() => remove(d.id)} className="p-1 hover:bg-gray-100 rounded"><Icons.Trash className="w-4 h-4 text-red-500" /></button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}</div>
+          )}
+        </div>
+      );
+    };
+
+    // Section Card
+    const SectionCard = ({ section, update, remove, all, compLib, sealLib, expanded, toggle }) => {
+      const [showCompPicker, setShowCompPicker] = useState(false);
+      const [showSealPicker, setShowSealPicker] = useState(false);
+      const others = all.filter(s => s.id !== section.id);
+
+      const addComp = id => { update(section.id, { ...section, componentRefs: [...section.componentRefs, { libraryId: id, thickness: '', isCritical: false }] }); setShowCompPicker(false); };
+      const removeComp = id => update(section.id, { ...section, componentRefs: section.componentRefs.filter(r => r.libraryId !== id) });
+      const addSeal = id => { update(section.id, { ...section, sealRefs: [...section.sealRefs, { libraryId: id }] }); setShowSealPicker(false); };
+      const removeSeal = id => update(section.id, { ...section, sealRefs: section.sealRefs.filter(r => r.libraryId !== id) });
+
+      const availComps = compLib.filter(c => !section.componentRefs.find(r => r.libraryId === c.id));
+      const availSeals = sealLib.filter(s => !section.sealRefs.find(r => r.libraryId === s.id));
+
+      return (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-3">
+          <div className="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-gray-50" onClick={toggle}>
+            <div className="flex items-center gap-3">
+              {expanded ? <Icons.ChevronDown className="w-4 h-4 text-gray-400" /> : <Icons.ChevronRight className="w-4 h-4 text-gray-400" />}
+              <div>
+                <span className="font-semibold text-gray-800">{section.name || 'Unnamed Section'}</span>
+                <span className="text-xs text-gray-500 ml-2">{section.componentRefs.length} components • {section.sealRefs.length} seals</span>
+              </div>
+            </div>
+            <button onClick={e => { e.stopPropagation(); remove(section.id); }} className="text-red-500 hover:text-red-700 p-1"><Icons.Trash className="w-4 h-4" /></button>
+          </div>
+          {expanded && (
+            <div className="px-4 pb-4 border-t border-gray-100">
+              <div className="mt-4 grid grid-cols-4 gap-3">
+                <Input label="Section Name" value={section.name} onChange={v => update(section.id, { ...section, name: v })} placeholder="A-Pillar" />
+                <Input label="Station X" value={section.stationX} onChange={v => update(section.id, { ...section, stationX: v })} placeholder="mm" />
+                <Input label="Station Y" value={section.stationY} onChange={v => update(section.id, { ...section, stationY: v })} placeholder="mm" />
+                <Input label="Station Z" value={section.stationZ} onChange={v => update(section.id, { ...section, stationZ: v })} placeholder="mm" />
+              </div>
+              <div className="mt-3">
+                <label className="block text-xs font-medium text-gray-600 mb-1">Purpose</label>
+                <textarea value={section.purpose} onChange={e => update(section.id, { ...section, purpose: e.target.value })} placeholder="Why does this section exist?" rows={2} className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm resize-none" />
+              </div>
+
+              {/* Components */}
+              <div className="mt-4">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-sm font-medium text-gray-700">Components</span>
+                  <Button variant="secondary" icon={Icons.Plus} onClick={() => setShowCompPicker(true)}>Add from Library</Button>
+                </div>
+                {showCompPicker && (
+                  <div className="mb-2 p-2 bg-blue-50 rounded border border-blue-200">
+                    <div className="flex justify-between mb-2"><span className="text-xs font-medium text-blue-800">Select Component</span><button onClick={() => setShowCompPicker(false)}><Icons.X className="w-4 h-4" /></button></div>
+                    <div className="flex flex-wrap gap-1">{availComps.length === 0 ? <span className="text-xs text-blue-600">All added or library empty</span> : availComps.map(c => <button key={c.id} onClick={() => addComp(c.id)} className="px-2 py-1 bg-white rounded border text-xs hover:bg-blue-100">{c.name || 'Unnamed'}</button>)}</div>
+                  </div>
+                )}
+                {section.componentRefs.length === 0 ? <p className="text-xs text-gray-500 italic py-2 text-center bg-gray-50 rounded">No components. Add from library above.</p> : (
+                  <div className="space-y-1">{section.componentRefs.map((r, i) => {
+                    const lib = compLib.find(c => c.id === r.libraryId);
+                    if (!lib) return null;
+                    return <div key={r.libraryId} className="flex items-center gap-2 p-2 bg-gray-50 rounded text-sm"><span className="text-gray-400 w-4">{i + 1}</span><Icons.Link className="w-3 h-3 text-blue-500" /><span className="font-medium flex-1">{lib.name}</span><span className="text-gray-500">{lib.material} • {lib.defaultThickness}</span><button onClick={() => removeComp(r.libraryId)} className="text-red-500"><Icons.X className="w-4 h-4" /></button></div>;
+                  })}</div>
+                )}
+              </div>
+
+              {/* Seals */}
+              <div className="mt-4">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-sm font-medium text-gray-700">Seals</span>
+                  <Button variant="secondary" icon={Icons.Plus} onClick={() => setShowSealPicker(true)}>Add from Library</Button>
+                </div>
+                {showSealPicker && (
+                  <div className="mb-2 p-2 bg-purple-50 rounded border border-purple-200">
+                    <div className="flex justify-between mb-2"><span className="text-xs font-medium text-purple-800">Select Seal</span><button onClick={() => setShowSealPicker(false)}><Icons.X className="w-4 h-4" /></button></div>
+                    <div className="flex flex-wrap gap-1">{availSeals.length === 0 ? <span className="text-xs text-purple-600">All added or library empty</span> : availSeals.map(s => <button key={s.id} onClick={() => addSeal(s.id)} className="px-2 py-1 bg-white rounded border text-xs hover:bg-purple-100">{s.name || 'Unnamed'}</button>)}</div>
+                  </div>
+                )}
+                {section.sealRefs.length === 0 ? <p className="text-xs text-gray-500 italic py-2 text-center bg-gray-50 rounded">No seals</p> : (
+                  <div className="flex flex-wrap gap-1">{section.sealRefs.map(r => {
+                    const lib = sealLib.find(s => s.id === r.libraryId);
+                    if (!lib) return null;
+                    return <span key={r.libraryId} className="inline-flex items-center gap-1 px-2 py-1 bg-purple-100 text-purple-700 rounded text-xs"><Icons.Link className="w-3 h-3" />{lib.name}<button onClick={() => removeSeal(r.libraryId)}><Icons.X className="w-3 h-3 hover:text-red-600" /></button></span>;
+                  })}</div>
+                )}
+              </div>
+
+              {/* Dependencies */}
+              <div className="mt-4 grid grid-cols-2 gap-4">
+                <div>
+                  <span className="text-sm font-medium text-gray-700 block mb-1">Prerequisites</span>
+                  <div className="flex flex-wrap gap-1 mb-1">{section.prerequisites.map(pid => { const p = all.find(s => s.id === pid); return p ? <span key={pid} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-700">{p.name || 'Unnamed'}<button onClick={() => update(section.id, { ...section, prerequisites: section.prerequisites.filter(x => x !== pid) })}><Icons.X className="w-3 h-3" /></button></span> : null; })}</div>
+                  <select className="w-full border rounded px-2 py-1 text-xs" onChange={e => { if (e.target.value) { update(section.id, { ...section, prerequisites: [...section.prerequisites, parseFloat(e.target.value)] }); e.target.value = ''; }}} value=""><option value="">+ Add prerequisite...</option>{others.filter(s => !section.prerequisites.includes(s.id)).map(s => <option key={s.id} value={s.id}>{s.name || 'Unnamed'}</option>)}</select>
+                </div>
+                <div>
+                  <span className="text-sm font-medium text-gray-700 block mb-1">Feeds Into</span>
+                  <div className="flex flex-wrap gap-1 mb-1">{section.successors.map(sid => { const s = all.find(x => x.id === sid); return s ? <span key={sid} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700">{s.name || 'Unnamed'}<button onClick={() => update(section.id, { ...section, successors: section.successors.filter(x => x !== sid) })}><Icons.X className="w-3 h-3" /></button></span> : null; })}</div>
+                  <select className="w-full border rounded px-2 py-1 text-xs" onChange={e => { if (e.target.value) { update(section.id, { ...section, successors: [...section.successors, parseFloat(e.target.value)] }); e.target.value = ''; }}} value=""><option value="">+ Add successor...</option>{others.filter(s => !section.successors.includes(s.id)).map(s => <option key={s.id} value={s.id}>{s.name || 'Unnamed'}</option>)}</select>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    // Variation Editor
+    const VariationEditor = ({ pred, update, sections, vehicle }) => {
+      const label = `${pred.targetClass.toUpperCase()} ${pred.targetPowertrain.toUpperCase()}`;
+      
+      const addDim = () => update({ ...pred, dimensionChanges: [...pred.dimensionChanges, { id: Date.now(), description: '', currentValue: '', predictedValue: '', confidence: 'medium', affectedSections: [] }] });
+      const updateDim = (id, f, v) => update({ ...pred, dimensionChanges: pred.dimensionChanges.map(d => d.id === id ? { ...d, [f]: v } : d) });
+      const removeDim = id => update({ ...pred, dimensionChanges: pred.dimensionChanges.filter(d => d.id !== id) });
+
+      const addCompAdd = () => update({ ...pred, componentAdditions: [...pred.componentAdditions, { id: Date.now(), componentName: '', reason: '', confidence: 'medium' }] });
+      const updateCompAdd = (id, f, v) => update({ ...pred, componentAdditions: pred.componentAdditions.map(c => c.id === id ? { ...c, [f]: v } : c) });
+      const removeCompAdd = id => update({ ...pred, componentAdditions: pred.componentAdditions.filter(c => c.id !== id) });
+
+      const addCompRem = () => update({ ...pred, componentRemovals: [...pred.componentRemovals, { id: Date.now(), componentName: '', reason: '', confidence: 'medium' }] });
+      const updateCompRem = (id, f, v) => update({ ...pred, componentRemovals: pred.componentRemovals.map(c => c.id === id ? { ...c, [f]: v } : c) });
+      const removeCompRem = id => update({ ...pred, componentRemovals: pred.componentRemovals.filter(c => c.id !== id) });
+
+      const addCompMod = () => update({ ...pred, componentModifications: [...pred.componentModifications, { id: Date.now(), componentName: '', change: '', currentValue: '', predictedValue: '', confidence: 'medium' }] });
+      const updateCompMod = (id, f, v) => update({ ...pred, componentModifications: pred.componentModifications.map(c => c.id === id ? { ...c, [f]: v } : c) });
+      const removeCompMod = id => update({ ...pred, componentModifications: pred.componentModifications.filter(c => c.id !== id) });
+
+      const total = pred.dimensionChanges.length + pred.componentAdditions.length + pred.componentRemovals.length + pred.componentModifications.length;
+
+      const ConfSelect = ({ value, onChange }) => (
+        <select value={value} onChange={e => onChange(e.target.value)} className="border rounded px-1 py-0.5 text-xs bg-white">
+          <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+        </select>
+      );
+
+      return (
+        <div className="border-2 border-dashed border-blue-300 rounded-lg p-4 bg-gradient-to-br from-blue-50 to-white">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center"><Icons.GitBranch className="w-5 h-5 text-blue-600" /></div>
+            <div>
+              <h3 className="font-semibold text-gray-800">If this were a {label}...</h3>
+              <p className="text-xs text-gray-500">Predict changes from {vehicle.vehicleClass?.toUpperCase()} {vehicle.powertrainType?.toUpperCase()}</p>
+            </div>
+            <Badge color={total > 0 ? 'blue' : 'gray'} className="ml-auto">{total} predictions</Badge>
+          </div>
+
+          {/* Dimension Changes */}
+          <div className="mb-4">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-sm font-semibold text-gray-700 flex items-center gap-1"><Icons.Target className="w-4 h-4" />Dimension Changes</span>
+              <Button variant="secondary" icon={Icons.Plus} onClick={addDim}>Add</Button>
+            </div>
+            {pred.dimensionChanges.length === 0 ? <p className="text-xs text-gray-500 italic">No dimension changes predicted</p> : (
+              <div className="space-y-2">{pred.dimensionChanges.map(d => (
+                <div key={d.id} className="bg-white rounded p-2 border border-gray-200">
+                  <div className="grid grid-cols-5 gap-2">
+                    <Input label="What dimension?" value={d.description} onChange={v => updateDim(d.id, 'description', v)} placeholder="A-pillar thickness" className="col-span-2" />
+                    <Input label="Current" value={d.currentValue} onChange={v => updateDim(d.id, 'currentValue', v)} placeholder="1.0mm" />
+                    <Input label="Predicted" value={d.predictedValue} onChange={v => updateDim(d.id, 'predictedValue', v)} placeholder="1.2mm" />
+                    <div className="flex items-end gap-1"><ConfSelect value={d.confidence} onChange={v => updateDim(d.id, 'confidence', v)} /><button onClick={() => removeDim(d.id)} className="text-red-500 mb-1"><Icons.Trash className="w-4 h-4" /></button></div>
+                  </div>
+                </div>
+              ))}</div>
+            )}
+          </div>
+
+          {/* Component Additions */}
+          <div className="mb-4">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-sm font-semibold text-green-700 flex items-center gap-1"><Icons.Plus className="w-4 h-4" />Components Added</span>
+              <Button variant="success" icon={Icons.Plus} onClick={addCompAdd}>Add</Button>
+            </div>
+            {pred.componentAdditions.length === 0 ? <p className="text-xs text-gray-500 italic">None predicted</p> : (
+              <div className="space-y-2">{pred.componentAdditions.map(c => (
+                <div key={c.id} className="bg-green-50 rounded p-2 border border-green-200 flex items-center gap-2">
+                  <Input label="Component" value={c.componentName} onChange={v => updateCompAdd(c.id, 'componentName', v)} placeholder="Grab handle mount" className="flex-1" />
+                  <Input label="Why?" value={c.reason} onChange={v => updateCompAdd(c.id, 'reason', v)} placeholder="Ingress height" className="flex-1" />
+                  <div><label className="block text-xs text-gray-600 mb-1">Conf.</label><ConfSelect value={c.confidence} onChange={v => updateCompAdd(c.id, 'confidence', v)} /></div>
+                  <button onClick={() => removeCompAdd(c.id)} className="text-red-500 mt-4"><Icons.Trash className="w-4 h-4" /></button>
+                </div>
+              ))}</div>
+            )}
+          </div>
+
+          {/* Component Removals */}
+          <div className="mb-4">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-sm font-semibold text-red-700 flex items-center gap-1"><Icons.Trash className="w-4 h-4" />Components Removed</span>
+              <Button variant="danger" icon={Icons.Plus} onClick={addCompRem}>Add</Button>
+            </div>
+            {pred.componentRemovals.length === 0 ? <p className="text-xs text-gray-500 italic">None predicted</p> : (
+              <div className="space-y-2">{pred.componentRemovals.map(c => (
+                <div key={c.id} className="bg-red-50 rounded p-2 border border-red-200 flex items-center gap-2">
+                  <Input label="Component" value={c.componentName} onChange={v => updateCompRem(c.id, 'componentName', v)} placeholder="Tunnel reinforcement" className="flex-1" />
+                  <Input label="Why?" value={c.reason} onChange={v => updateCompRem(c.id, 'reason', v)} placeholder="No exhaust" className="flex-1" />
+                  <div><label className="block text-xs text-gray-600 mb-1">Conf.</label><ConfSelect value={c.confidence} onChange={v => updateCompRem(c.id, 'confidence', v)} /></div>
+                  <button onClick={() => removeCompRem(c.id)} className="text-red-500 mt-4"><Icons.Trash className="w-4 h-4" /></button>
+                </div>
+              ))}</div>
+            )}
+          </div>
+
+          {/* Component Modifications */}
+          <div className="mb-4">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-sm font-semibold text-amber-700 flex items-center gap-1"><Icons.Edit className="w-4 h-4" />Components Modified</span>
+              <Button variant="warning" icon={Icons.Plus} onClick={addCompMod}>Add</Button>
+            </div>
+            {pred.componentModifications.length === 0 ? <p className="text-xs text-gray-500 italic">None predicted</p> : (
+              <div className="space-y-2">{pred.componentModifications.map(c => (
+                <div key={c.id} className="bg-amber-50 rounded p-2 border border-amber-200">
+                  <div className="grid grid-cols-5 gap-2">
+                    <Input label="Component" value={c.componentName} onChange={v => updateCompMod(c.id, 'componentName', v)} placeholder="Stiffener" />
+                    <Input label="What changes?" value={c.change} onChange={v => updateCompMod(c.id, 'change', v)} placeholder="Thickness" />
+                    <Input label="Current" value={c.currentValue} onChange={v => updateCompMod(c.id, 'currentValue', v)} placeholder="1.0mm" />
+                    <Input label="Predicted" value={c.predictedValue} onChange={v => updateCompMod(c.id, 'predictedValue', v)} placeholder="1.5mm" />
+                    <div className="flex items-end gap-1"><ConfSelect value={c.confidence} onChange={v => updateCompMod(c.id, 'confidence', v)} /><button onClick={() => removeCompMod(c.id)} className="text-red-500 mb-1"><Icons.Trash className="w-4 h-4" /></button></div>
+                  </div>
+                </div>
+              ))}</div>
+            )}
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">General Notes</label>
+            <textarea value={pred.generalNotes} onChange={e => update({ ...pred, generalNotes: e.target.value })} placeholder="Other thoughts about this vehicle type..." rows={2} className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm resize-none" />
+          </div>
+        </div>
+      );
+    };
+
+    // Main App
+    function App() {
+      const [vehicle, setVehicle] = useState(createVehicle());
+      const [sections, setSections] = useState([]);
+      const [compLib, setCompLib] = useState([]);
+      const [sealLib, setSealLib] = useState([]);
+      const [rulesLib, setRulesLib] = useState([]);
+      const [dimsLib, setDimsLib] = useState([]);
+      const [variations, setVariations] = useState([]);
+      const [tab, setTab] = useState('vehicle');
+      const [libTab, setLibTab] = useState('components');
+      const [expanded, setExpanded] = useState(new Set());
+
+      // Load from localStorage
+      useEffect(() => {
+        try {
+          const saved = localStorage.getItem('sme-capture-gh');
+          if (saved) {
+            const d = JSON.parse(saved);
+            if (d.vehicle) setVehicle(d.vehicle);
+            if (d.sections) setSections(d.sections);
+            if (d.compLib) setCompLib(d.compLib);
+            if (d.sealLib) setSealLib(d.sealLib);
+            if (d.rulesLib) setRulesLib(d.rulesLib);
+            if (d.dimsLib) setDimsLib(d.dimsLib);
+            if (d.variations) setVariations(d.variations);
+          }
+        } catch (e) { console.log('No saved data'); }
+      }, []);
+
+      // Auto-save to localStorage
+      useEffect(() => {
+        try {
+          localStorage.setItem('sme-capture-gh', JSON.stringify({ vehicle, sections, compLib, sealLib, rulesLib, dimsLib, variations }));
+        } catch (e) { }
+      }, [vehicle, sections, compLib, sealLib, rulesLib, dimsLib, variations]);
+
+      const save = () => {
+        try {
+          localStorage.setItem('sme-capture-gh', JSON.stringify({ vehicle, sections, compLib, sealLib, rulesLib, dimsLib, variations }));
+          alert('Saved to browser storage!');
+        } catch (e) { alert('Save failed'); }
+      };
+
+      const exportData = () => {
+        const blob = new Blob([JSON.stringify({ vehicle, sections, compLib, sealLib, rulesLib, dimsLib, variations, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `sme-capture-${vehicle.program || 'vehicle'}.json`; a.click();
+      };
+
+      const importData = e => {
+        const f = e.target.files[0];
+        if (f) {
+          const r = new FileReader();
+          r.onload = ev => {
+            try {
+              const d = JSON.parse(ev.target.result);
+              if (d.vehicle) setVehicle(d.vehicle);
+              if (d.sections) setSections(d.sections);
+              if (d.compLib) setCompLib(d.compLib);
+              if (d.sealLib) setSealLib(d.sealLib);
+              if (d.rulesLib) setRulesLib(d.rulesLib);
+              if (d.dimsLib) setDimsLib(d.dimsLib);
+              if (d.variations) setVariations(d.variations);
+              alert('Imported!');
+            } catch { alert('Error parsing file'); }
+          };
+          r.readAsText(f);
+        }
+      };
+
+      const addSection = () => { const s = createSection(); setSections([...sections, s]); setExpanded(new Set([...expanded, s.id])); };
+      const updateSection = (id, s) => setSections(sections.map(x => x.id === id ? s : x));
+      const removeSection = id => { if (confirm('Delete this section?')) setSections(sections.filter(s => s.id !== id).map(s => ({ ...s, prerequisites: s.prerequisites.filter(p => p !== id), successors: s.successors.filter(x => x !== id) }))); };
+      const quickAdd = () => {
+        const common = [{ name: 'A-Pillar', stationX: '200' }, { name: 'B-Pillar', stationX: '1500' }, { name: 'C-Pillar', stationX: '2800' }, { name: 'Roof Rail', stationY: '700' }, { name: 'Rocker/Sill', stationZ: '150' }, { name: 'Floor Tunnel', stationY: '0' }, { name: 'Cowl', stationX: '0' }];
+        setSections([...sections, ...common.map(c => ({ ...createSection(), ...c }))]);
+      };
+
+      const possibleVars = useMemo(() => {
+        const v = [];
+        VEHICLE_CLASSES.forEach(vc => { if (vc !== vehicle.vehicleClass) v.push({ tc: vc, tp: vehicle.powertrainType || 'ice', key: `${vc}-${vehicle.powertrainType || 'ice'}` }); });
+        POWERTRAIN_TYPES.forEach(pt => { if (pt !== vehicle.powertrainType) v.push({ tc: vehicle.vehicleClass || 'sedan', tp: pt, key: `${vehicle.vehicleClass || 'sedan'}-${pt}` }); });
+        return v;
+      }, [vehicle.vehicleClass, vehicle.powertrainType]);
+
+      const addVariation = (tc, tp) => { if (!variations.find(v => v.targetClass === tc && v.targetPowertrain === tp)) setVariations([...variations, createVariation(tc, tp)]); };
+      const updateVariation = v => setVariations(variations.map(x => x.id === v.id ? v : x));
+      const removeVariation = id => setVariations(variations.filter(v => v.id !== id));
+
+      const existingKeys = variations.map(v => `${v.targetClass}-${v.targetPowertrain}`);
+      const availVars = possibleVars.filter(v => !existingKeys.includes(v.key));
+
+      const tabs = [
+        { id: 'vehicle', label: 'Vehicle', Icon: Icons.File },
+        { id: 'libraries', label: 'Libraries', Icon: Icons.Database, badge: compLib.length + sealLib.length },
+        { id: 'sections', label: 'Sections', Icon: Icons.Layers, badge: sections.length },
+        { id: 'dependencies', label: 'Dependencies', Icon: Icons.Network },
+        { id: 'variations', label: 'Variations', Icon: Icons.GitBranch, badge: variations.length },
+      ];
+
+      return (
+        <div className="min-h-screen bg-gray-100">
+          <header className="bg-white border-b sticky top-0 z-10">
+            <div className="max-w-6xl mx-auto px-4 py-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h1 className="text-lg font-bold text-gray-900">SME Knowledge Capture <span className="text-xs font-normal text-blue-600 ml-1">Autonext.ai</span></h1>
+                  <p className="text-xs text-gray-500">{vehicle.program || 'New Vehicle'} • {vehicle.vehicleClass?.toUpperCase() || 'SEDAN'} {vehicle.powertrainType?.toUpperCase() || 'ICE'}</p>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="secondary" icon={Icons.Upload} onClick={() => document.getElementById('imp').click()}>Import</Button>
+                  <input id="imp" type="file" accept=".json" onChange={importData} className="hidden" />
+                  <Button variant="secondary" icon={Icons.Download} onClick={exportData}>Export</Button>
+                  <Button icon={Icons.Save} onClick={save}>Save</Button>
+                </div>
+              </div>
+              <div className="flex gap-1 mt-3 -mb-px overflow-x-auto">
+                {tabs.map(t => (
+                  <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-t-lg whitespace-nowrap transition-colors ${tab === t.id ? 'bg-gray-100 text-blue-600 border-t border-l border-r border-gray-200' : 'text-gray-600 hover:bg-gray-50'}`}>
+                    <t.Icon className="w-4 h-4" />{t.label}{t.badge !== undefined && <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-gray-200">{t.badge}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-6xl mx-auto px-4 py-6">
+            {tab === 'vehicle' && (
+              <Card title="Vehicle Program" icon={Icons.File}>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
+                  <Input label="Program Name" value={vehicle.program} onChange={v => setVehicle({ ...vehicle, program: v })} placeholder="Model X 2025" />
+                  <Select label="Vehicle Class" value={vehicle.vehicleClass} onChange={v => setVehicle({ ...vehicle, vehicleClass: v })} options={[{ value: '', label: 'Select...' }, ...VEHICLE_CLASSES.map(c => ({ value: c, label: c.charAt(0).toUpperCase() + c.slice(1) }))]} />
+                  <Select label="Powertrain" value={vehicle.powertrainType} onChange={v => setVehicle({ ...vehicle, powertrainType: v })} options={[{ value: '', label: 'Select...' }, ...POWERTRAIN_TYPES.map(p => ({ value: p, label: p.toUpperCase() }))]} />
+                  <Input label="Platform" value={vehicle.platform} onChange={v => setVehicle({ ...vehicle, platform: v })} placeholder="MEB, TNGA" />
+                  <Input label="Model Year" value={vehicle.modelYear} onChange={v => setVehicle({ ...vehicle, modelYear: v })} type="number" placeholder="2025" />
+                  <Input label="OEM/Brand" value={vehicle.oem} onChange={v => setVehicle({ ...vehicle, oem: v })} placeholder="Ford, Toyota" />
+                  <Input label="SME Name" value={vehicle.smeName} onChange={v => setVehicle({ ...vehicle, smeName: v })} placeholder="Expert name" />
+                  <Input label="Capture Date" value={vehicle.captureDate} onChange={v => setVehicle({ ...vehicle, captureDate: v })} type="date" />
+                </div>
+              </Card>
+            )}
+
+            {tab === 'libraries' && (
+              <div>
+                <div className="flex gap-2 mb-4">
+                  {['components', 'seals', 'rules', 'dimensions'].map(t => (
+                    <button key={t} onClick={() => setLibTab(t)} className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${libTab === t ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100'}`}>{t.charAt(0).toUpperCase() + t.slice(1)}</button>
+                  ))}
+                </div>
+                <Card title={`${libTab.charAt(0).toUpperCase() + libTab.slice(1)} Library`} icon={Icons.Database}>
+                  {libTab === 'components' && <ComponentLib lib={compLib} setLib={setCompLib} sections={sections} />}
+                  {libTab === 'seals' && <SealLib lib={sealLib} setLib={setSealLib} sections={sections} />}
+                  {libTab === 'rules' && <RulesLib lib={rulesLib} setLib={setRulesLib} />}
+                  {libTab === 'dimensions' && <DimsLib lib={dimsLib} setLib={setDimsLib} />}
+                </Card>
+              </div>
+            )}
+
+            {tab === 'sections' && (
+              <div>
+                <div className="flex justify-between items-center mb-4">
+                  <h2 className="text-lg font-semibold">Master Sections ({sections.length})</h2>
+                  <div className="flex gap-2">
+                    <Button variant="secondary" icon={Icons.Copy} onClick={quickAdd}>Quick Add Common</Button>
+                    <Button icon={Icons.Plus} onClick={addSection}>Add Section</Button>
+                  </div>
+                </div>
+                {sections.length === 0 ? (
+                  <div className="text-center py-12 bg-white rounded-lg border-2 border-dashed">
+                    <Icons.Layers className="w-10 h-10 text-gray-400 mx-auto mb-2" />
+                    <p className="text-gray-500 mb-4">No sections yet</p>
+                    <div className="flex justify-center gap-2"><Button variant="secondary" icon={Icons.Copy} onClick={quickAdd}>Quick Add</Button><Button icon={Icons.Plus} onClick={addSection}>Add Section</Button></div>
+                  </div>
+                ) : sections.map(s => (
+                  <SectionCard key={s.id} section={s} update={updateSection} remove={removeSection} all={sections} compLib={compLib} sealLib={sealLib}
+                    expanded={expanded.has(s.id)} toggle={() => { const n = new Set(expanded); n.has(s.id) ? n.delete(s.id) : n.add(s.id); setExpanded(n); }} />
+                ))}
+              </div>
+            )}
+
+            {tab === 'dependencies' && (
+              <Card title="Section Dependency Graph" icon={Icons.Network}>
+                <div className="mt-4">
+                  {sections.filter(s => s.name).length === 0 ? (
+                    <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg border-2 border-dashed"><p className="text-gray-500">Add and name sections to see dependency graph</p></div>
+                  ) : (
+                    <svg viewBox="0 0 500 350" className="w-full h-72 bg-gray-50 rounded-lg border">
+                      <defs><marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#6B7280" /></marker></defs>
+                      {(() => {
+                        const named = sections.filter(s => s.name);
+                        const pos = {};
+                        const r = Math.min(120, 40 + named.length * 12);
+                        named.forEach((s, i) => { const a = (2 * Math.PI * i) / named.length - Math.PI / 2; pos[s.id] = { x: 250 + r * Math.cos(a), y: 175 + r * Math.sin(a) }; });
+                        const edges = named.flatMap(s => s.prerequisites.filter(p => pos[p]).map(p => ({ from: p, to: s.id })));
+                        return (
+                          <>
+                            {edges.map((e, i) => { const f = pos[e.from], t = pos[e.to]; const d = Math.sqrt((t.x - f.x) ** 2 + (t.y - f.y) ** 2); const dx = (t.x - f.x) / d, dy = (t.y - f.y) / d; return <line key={i} x1={f.x + dx * 25} y1={f.y + dy * 25} x2={t.x - dx * 30} y2={t.y - dy * 30} stroke="#6B7280" strokeWidth="2" markerEnd="url(#arr)" />; })}
+                            {named.map(s => <g key={s.id}><circle cx={pos[s.id].x} cy={pos[s.id].y} r="25" fill="#3B82F6" stroke="#1D4ED8" strokeWidth="2" /><text x={pos[s.id].x} y={pos[s.id].y} textAnchor="middle" dominantBaseline="middle" fill="white" fontSize="8" fontWeight="500">{s.name.length > 8 ? s.name.slice(0, 8) + '..' : s.name}</text></g>)}
+                          </>
+                        );
+                      })()}
+                    </svg>
+                  )}
+                  <p className="text-xs text-gray-500 mt-2 text-center">Arrows show dependency: prerequisite → dependent section</p>
+                </div>
+              </Card>
+            )}
+
+            {tab === 'variations' && (
+              <Card title="Vehicle Variation Predictions" icon={Icons.GitBranch}>
+                <div className="mt-4">
+                  <div className="bg-blue-50 rounded-lg p-4 mb-4 border border-blue-200">
+                    <p className="text-sm text-blue-700">
+                      <strong>You've captured a {vehicle.vehicleClass?.toUpperCase() || 'SEDAN'} {vehicle.powertrainType?.toUpperCase() || 'ICE'}.</strong> Now predict what would change for other vehicle types. These become testable hypotheses when you capture those vehicles later.
+                    </p>
+                  </div>
+                  <div className="mb-4">
+                    <p className="text-sm font-medium text-gray-700 mb-2">Add predictions for:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {availVars.slice(0, 6).map(v => (
+                        <button key={v.key} onClick={() => addVariation(v.tc, v.tp)} className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-sm hover:bg-gray-50 hover:border-blue-400 transition-colors">+ {v.tc.toUpperCase()} {v.tp.toUpperCase()}</button>
+                      ))}
+                    </div>
+                  </div>
+                  {variations.length === 0 ? (
+                    <div className="text-center py-12 bg-gray-50 rounded-lg border-2 border-dashed">
+                      <Icons.GitBranch className="w-10 h-10 text-gray-400 mx-auto mb-2" />
+                      <p className="text-gray-500">No variation predictions yet. Click a button above to start.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {variations.map(v => (
+                        <div key={v.id} className="relative">
+                          <button onClick={() => removeVariation(v.id)} className="absolute top-2 right-2 z-10 p-1 bg-white rounded-full shadow hover:bg-red-50"><Icons.X className="w-4 h-4 text-red-500" /></button>
+                          <VariationEditor pred={v} update={updateVariation} sections={sections} vehicle={vehicle} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </Card>
+            )}
+          </main>
+
+          <footer className="text-center py-4 text-xs text-gray-400">
+            SME Knowledge Capture Tool • Autonext.ai • Data saves to browser localStorage
+          </footer>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
